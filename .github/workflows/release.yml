@@ -1,0 +1,33 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Test
+        run: cargo test --locked
+      - name: Build Linux x86_64
+        run: cargo build --release --locked
+      - name: Package
+        run: |
+          tar -czf vcall-asterisk-adapter-linux-x86_64.tar.gz -C target/release vcall-adapter
+          sha256sum vcall-asterisk-adapter-linux-x86_64.tar.gz > vcall-asterisk-adapter-linux-x86_64.tar.gz.sha256
+      - name: Publish release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1 || gh release create "${GITHUB_REF_NAME}" --generate-notes
+          gh release upload "${GITHUB_REF_NAME}" \
+            vcall-asterisk-adapter-linux-x86_64.tar.gz \
+            vcall-asterisk-adapter-linux-x86_64.tar.gz.sha256 \
+            --clobber
